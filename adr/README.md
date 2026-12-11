@@ -9,7 +9,7 @@ the old one Superseded.
 
 | ADR | Title | Status |
 |---|---|---|
-| | | |
+| [0001](0001-node-typescript-cli.md) | Node and TypeScript for the migration console app | Accepted |
 
 ## Adding a decision
 
