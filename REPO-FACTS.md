@@ -33,6 +33,12 @@ Rules:
   `~/.local/share/opencode/opencode.db`, a SQLite database with `session_v2`,
   `session_message`, and `session_part` tables; the older `session`, `message`,
   and `part` tables are still present. Read-only inspection with `node:sqlite`.
+- 2026-12-11: `POST /api/experimental/session/import` works on OpenCode 2.5.1
+  with HTTP Basic auth `opencode:<password>` from
+  `~/.local/state/opencode/service.json`. An imported session lands in the
+  project for its git worktree, and tool results attach to their calls.
+- 2026-12-11: pi assistant thinking parts carry their text in `thinking`, not
+  `text` (369 of 369 sampled). The mapper accepts both fields.
 
 ## Generated files
 

@@ -7,23 +7,52 @@ For pi users who switch to OpenCode and want their past conversations to arrive
 with them. It is a migration tool, not a session viewer, not a sync service, and
 not a replacement for either agent.
 
-## Status
-
-Scaffold only. The app prints usage; listing and migration commands arrive in
-the first feature change.
-
 ## Requirements
 
 - Node.js 22.20 or newer
-- npm
+- OpenCode 2.5 or newer, running on the same machine
 
-## Run from a clone
+The tool imports through OpenCode's local HTTP API. It never writes OpenCode's
+database and never changes a pi file.
+
+## Use it
 
 ```sh
 npm ci
 npm run build
-npm start -- --help
 ```
+
+List the pi sessions it can see:
+
+```sh
+npm start -- list
+npm start -- list --cwd "C:\path\to\project"
+npm start -- list --json
+```
+
+Migrate is a dry run until you add `--apply`:
+
+```sh
+npm start -- migrate --cwd "C:\path\to\project"
+npm start -- migrate --cwd "C:\path\to\project" --apply
+npm start -- migrate 01a25fa6-21f9-73b5-ad79-6e0d9de52ab4 --apply
+npm start -- migrate --all --apply
+```
+
+The dry run prints each session as `would import` or `skipped`, with the reason
+and a count of content it cannot carry over. Apply does the same work and writes
+the sessions into OpenCode. Imported sessions are skipped on the next run.
+
+`--server <url>` points at a different OpenCode instance on the same machine;
+the service password is read from OpenCode's own state file.
+
+## What is migrated
+
+User and assistant text, model reasoning, tool calls with their results, the
+session title, the start time, and the model on each assistant message.
+
+Images, shell executions, context edits, and system prompts are counted and
+reported, not migrated.
 
 ## Develop
 
@@ -34,23 +63,20 @@ npm test           # build, then node:test on dist/test
 npm run typecheck  # tsc --noEmit
 ```
 
-## How it will work
-
-pi stores each session as a JSONL transcript under `~/.pi/agent/sessions/`.
-OpenCode keeps its history in its local application data. The tool will read a
-pi transcript and write a matching OpenCode session through a small storage
-adapter, after a dry run shows exactly what would be created.
+The tests use synthetic JSONL fixtures and a fake OpenCode server. They never
+touch a real session store.
 
 ## Data and privacy
 
 Session transcripts are personal data. The tool runs locally, reads and writes
-only on this machine, and never puts session content in the repository, a log,
-or an error message. The migration change adds a backup of the target store and
-refuses to overwrite an existing session.
+only on this machine, refuses a non-loopback server, and never puts session
+content in the repository or a log. Progress lines show session titles; message
+bodies stay in the transcript.
 
 ## Project documents
 
 - `AGENTS.md`: the operating contract and the commands.
-- `adr/`: durable decisions, starting with the stack.
-- `openspec/specs/`: observable behavior, once the first feature change lands.
+- `ARCHITECTURE.md`: the shape of the running system.
+- `adr/`: durable decisions.
+- `openspec/specs/`: observable behavior.
 - `CONVENTIONS.md`: how the code is written.

@@ -1,40 +1,309 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import {
+  ALPHA_ID,
+  UNSUPPORTED_ID,
+  alphaSession,
+  betaSession,
+  makePiHome,
+  makeTempDir,
+  missingSession,
+  unsupportedSession,
+} from './helpers/fixtures.js'
+import { startFakeOpenCode, type FakeOpenCode } from './helpers/fake-opencode.js'
 
 const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url))
 
-function run(args: string[]) {
-  return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
+interface Message {
+  type: string
+  text?: string
+  model?: { id: string; providerID: string }
+  content?: Array<{
+    type: string
+    text?: string
+    name?: string
+    state?: { status: string; content?: Array<{ text?: string }> }
+  }>
 }
 
-test('--help prints usage and exits 0', () => {
-  const result = run(['--help'])
+async function emptyState(): Promise<string> {
+  return mkdtemp(path.join(tmpdir(), 'p2o-state-'))
+}
+
+async function stateFor(url: string, password = 'test-pass'): Promise<string> {
+  const home = await emptyState()
+  await mkdir(path.join(home, 'opencode'), { recursive: true })
+  await writeFile(path.join(home, 'opencode', 'service.json'), JSON.stringify({ url, password }))
+  return home
+}
+
+function run(
+  args: string[],
+  stateHome: string,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    XDG_STATE_HOME: stateHome,
+    XDG_CONFIG_HOME: stateHome,
+  }
+  delete env.OPENCODE_PASSWORD
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, ...args], { env })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString()
+    })
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString()
+    })
+    child.on('error', reject)
+    child.on('close', (status) => resolve({ status, stdout, stderr }))
+  })
+}
+
+async function standardHome() {
+  const alpha = await makeTempDir('p2o-alpha-')
+  const beta = await makeTempDir('p2o-beta-')
+  const home = await makePiHome({
+    '--alpha--/2026-01-02_alpha.jsonl': alphaSession(alpha),
+    '--beta--/2026-01-03_beta.jsonl': betaSession(beta),
+  })
+  return { home, alpha, beta }
+}
+
+function importedMessages(fake: FakeOpenCode, index = 0): Message[] {
+  return fake.imports[index]!.messages as unknown as Message[]
+}
+
+test('--help prints usage and exits 0', async () => {
+  const result = await run(['--help'], await emptyState())
 
   assert.equal(result.status, 0)
   assert.match(result.stdout, /Usage:/)
-  assert.equal(result.stderr, '')
+  assert.match(result.stdout, /migrate/)
 })
 
-test('-h prints usage and exits 0', () => {
-  const result = run(['-h'])
-
-  assert.equal(result.status, 0)
-  assert.match(result.stdout, /Usage:/)
-})
-
-test('no arguments prints usage and exits 0', () => {
-  const result = run([])
-
-  assert.equal(result.status, 0)
-  assert.match(result.stdout, /Usage:/)
-})
-
-test('an unknown argument exits 2 and names the argument', () => {
-  const result = run(['migrate'])
+test('an unknown command exits 2', async () => {
+  const result = await run(['teleport'], await emptyState())
 
   assert.equal(result.status, 2)
-  assert.match(result.stderr, /unknown argument: migrate/)
-  assert.match(result.stderr, /Usage:/)
+  assert.match(result.stderr, /unknown command: teleport/)
+})
+
+test('List shows sessions from more than one project', async () => {
+  const { home } = await standardHome()
+
+  const result = await run(['list', '--pi-home', home], await emptyState())
+
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /Alpha planning/)
+  assert.match(result.stdout, /beta question/)
+})
+
+test('List filters to one working directory', async () => {
+  const { home, alpha } = await standardHome()
+
+  const result = await run(['list', '--pi-home', home, '--cwd', alpha], await emptyState())
+
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /Alpha planning/)
+  assert.doesNotMatch(result.stdout, /beta question/)
+})
+
+test('List prints JSON on request', async () => {
+  const { home } = await standardHome()
+
+  const result = await run(['list', '--pi-home', home, '--json'], await emptyState())
+
+  assert.equal(result.status, 0)
+  const rows = JSON.parse(result.stdout) as Array<{ id: string; title: string }>
+  assert.equal(rows.length, 2)
+  assert.ok(rows.some((row) => row.title === 'Alpha planning'))
+})
+
+test('Dry run reports the plan and writes nothing', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  const result = await run(['migrate', ALPHA_ID, '--pi-home', home, '--server', fake.url], state)
+
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /would import/)
+  assert.equal(fake.imports.length, 0)
+  await fake.close()
+})
+
+test('Migration imports the named sessions only', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  const result = await run(
+    ['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url],
+    state,
+  )
+
+  assert.equal(result.status, 0)
+  assert.equal(fake.imports.length, 1)
+  assert.equal(fake.imports[0]!.info.title, 'Alpha planning')
+  await fake.close()
+})
+
+test('A migrated conversation keeps its messages in order', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  const texts: string[] = []
+  for (const message of importedMessages(fake)) {
+    if (message.type === 'user' && message.text !== undefined) texts.push(message.text)
+    if (message.type === 'assistant') {
+      for (const part of message.content ?? []) {
+        if (part.type === 'text' && part.text !== undefined) texts.push(part.text)
+      }
+    }
+  }
+  assert.deepEqual(texts, [
+    'hello alpha',
+    'reading the file',
+    'alpha answer',
+    'second question',
+    'second answer',
+  ])
+  await fake.close()
+})
+
+test('Tool results stay with their calls', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  const tool = importedMessages(fake)
+    .flatMap((message) => message.content ?? [])
+    .find((part) => part.type === 'tool')
+
+  assert.ok(tool)
+  assert.equal(tool.name, 'read')
+  assert.equal(tool.state?.status, 'completed')
+  assert.equal(tool.state?.content?.[0]?.text, 'file body')
+  await fake.close()
+})
+
+test('The imported session keeps its title and model', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  assert.equal(fake.imports[0]!.info.title, 'Alpha planning')
+  const assistant = importedMessages(fake).find((message) => message.type === 'assistant')
+  assert.deepEqual(assistant?.model, { id: 'test-model', providerID: 'test-provider' })
+  await fake.close()
+})
+
+test('Second migration skips a known session', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+  const args = ['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url]
+
+  const first = await run(args, state)
+  const second = await run(args, state)
+
+  assert.equal(first.status, 0)
+  assert.equal(second.status, 0)
+  assert.equal(fake.imports.length, 1)
+  assert.match(second.stdout, /already in OpenCode/)
+  await fake.close()
+})
+
+test('A missing working directory is skipped', async () => {
+  const gone = path.join(tmpdir(), `p2o-gone-${Date.now()}-${Math.random().toString(36)}`)
+  const home = await makePiHome({ '--gone--/gone.jsonl': missingSession(gone) })
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  const result = await run(['migrate', '--all', '--pi-home', home, '--server', fake.url], state)
+
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /directory is missing/)
+  assert.equal(fake.imports.length, 0)
+  await fake.close()
+})
+
+test('Unreachable OpenCode stops the run', async () => {
+  const { home } = await standardHome()
+  const state = await stateFor('http://127.0.0.1:1')
+
+  const result = await run(
+    ['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', 'http://127.0.0.1:1'],
+    state,
+  )
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Cannot reach OpenCode/)
+})
+
+test('Unsupported content is counted and reported', async () => {
+  const cwd = await makeTempDir('p2o-cwd-')
+  const home = await makePiHome({ '--mix--/mix.jsonl': unsupportedSession(cwd) })
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  const result = await run(
+    ['migrate', UNSUPPORTED_ID, '--apply', '--pi-home', home, '--server', fake.url],
+    state,
+  )
+
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /not migrated:/)
+  assert.match(result.stdout, /image/)
+  assert.match(result.stdout, /shell execution/)
+  assert.equal(fake.imports.length, 1)
+  await fake.close()
+})
+
+test('An OpenCode older than 2.5 is refused before import', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode({ version: '2.4.0' })
+  const state = await stateFor(fake.url)
+
+  const result = await run(
+    ['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url],
+    state,
+  )
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /2\.5 or newer/)
+  assert.equal(fake.imports.length, 0)
+  await fake.close()
+})
+
+test('Migration leaves the pi session file unchanged', async () => {
+  const { home } = await standardHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+  const file = path.join(home, '--alpha--', '2026-01-02_alpha.jsonl')
+  const before = await readFile(file)
+
+  const result = await run(
+    ['migrate', ALPHA_ID, '--apply', '--pi-home', home, '--server', fake.url],
+    state,
+  )
+
+  assert.equal(result.status, 0)
+  assert.deepEqual(await readFile(file), before)
+  await fake.close()
 })
