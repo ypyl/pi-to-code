@@ -47,9 +47,11 @@
   tests on Ubuntu and Windows.
   Verify: `node scripts/check-change.sh` accepts the CI block and
   `gh workflow view ci.yml` finds the workflow.
-- [ ] 4.2 Push the change branch and let the workflow run.
+- [x] 4.2 Push the change branch and let the workflow run.
   Verify: `gh run list` shows a green run for the branch commit. Record the run
   URL and its conclusion in the archive commit.
+  Run: https://github.com/ypyl/pi-to-code/actions/runs/48885857439, success on
+  ubuntu-latest and windows-latest.
 
 ## 5. Finish the change
 
