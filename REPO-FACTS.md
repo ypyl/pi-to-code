@@ -15,12 +15,27 @@ Rules:
 
 ## Commands
 
-Nothing confirmed yet.
+- 2026-12-11: `npm ci`, `npm run lint`, `npm run build`, and `npm test` pass on
+  Windows with Node 22.23.5 and npm 10.9.9. `npm test` builds and runs 4 tests.
+- 2026-12-11: run the shell scripts through Git Bash:
+  `"C:\Program Files\Git\bin\bash.exe" scripts/verify.sh`. PowerShell resolves
+  `bash` to WSL, which cannot see Node, so `check-change.sh` skips the approval
+  hash check and reports the OpenSpec version as unknown.
 
 ## Environment
 
-Nothing confirmed yet.
+- 2026-12-11: Windows 11, Node 22.23.5, npm 10.9.9, OpenSpec 2.3.0, Git for
+  Windows, GitHub CLI 2.106.1 authenticated as `ypyl`.
+- 2026-12-11: pi stores sessions as JSONL v3 under
+  `~/.pi/agent/sessions/<encoded-cwd>/<timestamp>_<uuid>.jsonl`, one entry per
+  line: `session`, `model_change`, `thinking_level_change`, `message`.
+- 2026-12-11: OpenCode 2.5.x keeps sessions in
+  `~/.local/share/opencode/opencode.db`, a SQLite database with `session_v2`,
+  `session_message`, and `session_part` tables; the older `session`, `message`,
+  and `part` tables are still present. Read-only inspection with `node:sqlite`.
 
 ## Generated files
 
-Nothing confirmed yet.
+- `dist/` is compiled by `npm run build` and ignored by git.
+- `.tmp/check-change-*` is scratch written by `scripts/check-change.sh`.
+- `.tmp/gate/` holds gate pages and submissions until the change archives.

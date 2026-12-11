@@ -1,0 +1,9 @@
+*.md
+openspec/
+adr/
+.agents/
+.tmp/
+dist/
+node_modules/
+scripts/
+package-lock.json
