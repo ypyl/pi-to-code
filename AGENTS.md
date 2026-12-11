@@ -12,8 +12,11 @@ alone.
 
 ## What this is
 
-<One paragraph. What the product does, who it is for, and what it explicitly is
-not.>
+pi-to-opencode is a console app that migrates pi agent session transcripts into
+OpenCode, for people who move from pi to OpenCode and want their history to
+arrive with them. It reads pi's local JSONL sessions and writes them into
+OpenCode's local storage on the same machine. It is a migration tool only: not a
+session viewer, not a sync service, and not a replacement for either agent.
 
 ## Skills
 
@@ -654,19 +657,19 @@ Fill this in the first change, then keep it true. These are the only commands
 and names the agent may assume: a value that is missing is a question for the
 human, not a guess.
 
-- Product slug:
-- Stack:
-- Toolchain:
-- Trunk branch:
-- Template:
-- Template revision:
-- Template copied:
-- Lint:
-- Build:
-- Test:
-- Run:
-- Secrets:
-- Environments:
+- Product slug: pi-to-opencode
+- Stack: Node.js 22.20+ with TypeScript (ESM), zero runtime dependencies, npm with a committed package-lock.json
+- Toolchain: Node 22.20+ and npm; run `npm ci` before any local command; TypeScript compiles `src/` and `test/` into `dist/`; ESLint 10 with typescript-eslint and Prettier check the sources; tests use the built-in `node:test` runner. The OpenSpec CLI is installed globally.
+- Trunk branch: master
+- Template: https://github.com/ypyl/pi-to-code
+- Template revision: 8660079b1f06540245b43e49f4290e62cfd5d176
+- Template copied: 2026-12-11
+- Lint: npm run lint
+- Build: npm run build
+- Test: npm test
+- Run: npm start
+- Secrets: none; the app reads local session files and stores no credentials
+- Environments: local machine only, on Windows and Linux; no hosted environment and no deploy
 - OpenSpec CLI: the only external tool. No version is named here: `openspec
   --version` reports it, `openspec update` brings the generated skills to it,
   and `scripts/check-change.sh` warns when the two are apart.
@@ -717,10 +720,10 @@ workflow started by hand is `gh workflow run <file>`, and that file has to
 declare `workflow_dispatch`, because gh refuses one that does not.
 `scripts/check-change.sh` checks both when the Trigger names a workflow.
 
-- Trigger:
-- Wait:
-- Status:
-- Logs:
+- Trigger: push (the CI workflow runs on every branch push and pull request)
+- Wait: `gh run watch --exit-status`
+- Status: `gh run list --branch change/<name> --limit 1`
+- Logs: `gh run view --log-failed`
 
 ### Deploy
 
