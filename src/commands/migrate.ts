@@ -11,26 +11,30 @@ export interface MigrateOptions {
   all?: boolean
   cwd?: string
   apply: boolean
+  includeSystemPrompts?: boolean
   server?: string
 }
 
 const LABELS: Record<string, string> = {
   images: 'image',
-  shellExecutions: 'shell execution',
   contextEdits: 'context edit',
-  systemMessages: 'system prompt',
-  customEntries: 'custom entry',
-  unknownEntries: 'unknown entry',
-  unknownParts: 'unknown part',
+  unknownParts: 'unknown message part',
   orphanToolResults: 'orphan tool result',
-  toolCallsWithoutResult: 'tool call without result',
 }
 
-function describeUnsupported(unsupported: Record<string, number>): string {
+const EXTRA_LABELS: Record<string, string> = {
+  images: 'image',
+  shellExecutions: 'shell execution',
+  contextEdits: 'context edit',
+  notices: 'notice',
+  systemPrompts: 'system prompt',
+}
+
+function describe(unsupported: Record<string, number>, labels: Record<string, string>): string {
   const parts: string[] = []
   for (const [key, count] of Object.entries(unsupported)) {
     if (count === 0) continue
-    const label = LABELS[key] ?? key
+    const label = labels[key] ?? key
     parts.push(`${count} ${label}${count === 1 ? '' : 's'}`)
   }
   return parts.join(', ')
@@ -138,19 +142,35 @@ export async function migrateCommand(options: MigrateOptions): Promise<number> {
       }
 
       const projectID = await client.projectFor(directory)
-      const mapped = mapSession(session, { projectID })
-      const unsupported = describeUnsupported(mapped.unsupported)
+      const mapped = mapSession(session, {
+        projectID,
+        includeSystemPrompts: options.includeSystemPrompts === true,
+      })
+      const unsupported = describe(mapped.unsupported, LABELS)
+      const extras = describe(mapped.extras, EXTRA_LABELS)
 
       if (!options.apply) {
         console.log(`would import  ${label}: ${mapped.messages.length} messages`)
+        if (extras !== '') console.log(`  migrated extras: ${extras}`)
         if (unsupported !== '') console.log(`  not migrated: ${unsupported}`)
+        if (mapped.systemPromptsSkipped > 0) {
+          console.log(
+            `  system prompts available: ${mapped.systemPromptsSkipped} (pass --include-system-prompts)`,
+          )
+        }
         imported += 1
         continue
       }
 
       await client.importSession(mapped.info, mapped.messages)
       console.log(`imported  ${label}: ${mapped.messages.length} messages`)
+      if (extras !== '') console.log(`  migrated extras: ${extras}`)
       if (unsupported !== '') console.log(`  not migrated: ${unsupported}`)
+      if (mapped.systemPromptsSkipped > 0) {
+        console.log(
+          `  system prompts available: ${mapped.systemPromptsSkipped} (pass --include-system-prompts)`,
+        )
+      }
       imported += 1
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught)

@@ -42,13 +42,22 @@ export interface ToolTextContent {
   text: string
 }
 
+export interface ToolFileContent {
+  type: 'file'
+  uri: string
+  mime: string
+  name?: string
+}
+
+export type ToolContentItem = ToolTextContent | ToolFileContent
+
 export type ToolState =
-  | { status: 'completed'; input: Record<string, unknown>; content: ToolTextContent[] }
+  | { status: 'completed'; input: Record<string, unknown>; content: ToolContentItem[] }
   | {
       status: 'error'
       input: Record<string, unknown>
       error: { type: string; message: string }
-      content: ToolTextContent[]
+      content: ToolContentItem[]
     }
 
 export interface ToolContent {
@@ -62,12 +71,19 @@ export interface ToolContent {
 
 export type AssistantPart = TextContent | ReasoningContent | ToolContent
 
+export interface FileAttachment {
+  data: string
+  mime: string
+  source: { type: 'inline' }
+  name?: string
+}
+
 export interface UserMessage {
   id: string
   time: { created: number }
   type: 'user'
   text: string
-  files: unknown[]
+  files: FileAttachment[]
   agents: unknown[]
   metadata?: Record<string, unknown>
 }
@@ -84,6 +100,25 @@ export interface AssistantMessage {
   tokens: TokenUsage
 }
 
+export interface ShellMessage {
+  id: string
+  time: { created: number; completed?: number }
+  type: 'shell'
+  shellID: string
+  command: string
+  status: 'running' | 'exited' | 'timeout' | 'killed'
+  exit?: number
+  output: { output: string; cursor: number; size: number; truncated: boolean }
+}
+
+export interface SystemMessage {
+  id: string
+  time: { created: number }
+  type: 'system'
+  text: string
+  description?: string
+}
+
 export interface IdleMessage {
   id: string
   time: { created: number }
@@ -91,8 +126,9 @@ export interface IdleMessage {
   outcome: 'succeeded' | 'failed' | 'interrupted'
 }
 
-export type ImportMessage = UserMessage | AssistantMessage | IdleMessage
+export type ImportMessage =
+  UserMessage | AssistantMessage | ShellMessage | SystemMessage | IdleMessage
 
-export function newID(prefix: 'ses' | 'msg'): string {
+export function newID(prefix: 'ses' | 'msg' | 'sh'): string {
   return `${prefix}_${randomBytes(10).toString('hex')}`
 }

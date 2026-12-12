@@ -6,6 +6,7 @@ export const ALPHA_ID = '11111111-1111-1111-1111-111111111111'
 export const BETA_ID = '22222222-2222-2222-2222-222222222222'
 export const MISSING_ID = '33333333-3333-3333-3333-333333333333'
 export const UNSUPPORTED_ID = '44444444-4444-4444-4444-444444444444'
+export const RICH_ID = '55555555-5555-5555-5555-555555555555'
 
 type Line = Record<string, unknown>
 
@@ -192,20 +193,11 @@ export function unsupportedSession(cwd: string): string {
     },
     {
       type: 'message',
-      id: 'sys1',
-      timestamp: '2026-01-05T03:04:05.100Z',
-      message: { role: 'system', content: '', sections: { preamble: 'system prompt' } },
-    },
-    {
-      type: 'message',
       id: 'us1',
       timestamp: '2026-01-05T03:04:06.000Z',
       message: {
         role: 'user',
-        content: [
-          { type: 'text', text: 'look at this' },
-          { type: 'image', data: 'AAAA', mimeType: 'image/png' },
-        ],
+        content: [{ type: 'text', text: 'look at this' }],
         timestamp: 1767593046000,
       },
     },
@@ -216,24 +208,24 @@ export function unsupportedSession(cwd: string): string {
       message: {
         role: 'assistant',
         content: [
-          { type: 'text', text: 'checking' },
-          { type: 'toolCall', id: 'call_missing', name: 'bash', arguments: { command: 'ls' } },
+          { type: 'text', text: 'kept text' },
+          { type: 'mysteryPart', payload: { a: 1 } },
         ],
         provider: 'test-provider',
         model: 'test-model',
-        stopReason: 'toolUse',
+        stopReason: 'stop',
         timestamp: 1767593047000,
       },
     },
     {
       type: 'message',
-      id: 'bs1',
+      id: 'tr1',
       timestamp: '2026-01-05T03:04:08.000Z',
       message: {
-        role: 'bashExecution',
-        command: 'ls',
-        output: '',
-        exitCode: 0,
+        role: 'toolResult',
+        toolCallId: 'call_without_owner',
+        toolName: 'read',
+        content: [{ type: 'text', text: 'orphan result' }],
         timestamp: 1767593048000,
       },
     },
@@ -242,16 +234,129 @@ export function unsupportedSession(cwd: string): string {
       id: 'ce1',
       timestamp: '2026-01-05T03:04:09.000Z',
       targetId: 'as1',
-      replacement: null,
+      replacement: 'replacement text',
+    },
+  ])
+}
+
+export function richSession(cwd: string): string {
+  return jsonl([
+    {
+      type: 'session',
+      version: 3,
+      id: RICH_ID,
+      timestamp: '2026-01-06T03:04:05.000Z',
+      cwd,
+    },
+    {
+      type: 'message',
+      id: 'sys1',
+      timestamp: '2026-01-06T03:04:05.100Z',
+      message: {
+        role: 'system',
+        content: '',
+        sections: { preamble: 'PI PROMPT SENTINEL', rules: 'be nice' },
+      },
+    },
+    {
+      type: 'message',
+      id: 'ru1',
+      timestamp: '2026-01-06T03:04:06.000Z',
+      message: {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'look' },
+          { type: 'image', data: 'AAAA', mimeType: 'image/png' },
+        ],
+        timestamp: 1767678246000,
+      },
+    },
+    {
+      type: 'message',
+      id: 'ra1',
+      timestamp: '2026-01-06T03:04:07.000Z',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'captured' },
+          { type: 'toolCall', id: 'call_img', name: 'screenshot', arguments: {} },
+        ],
+        provider: 'test-provider',
+        model: 'test-model',
+        stopReason: 'toolUse',
+        timestamp: 1767678247000,
+      },
+    },
+    {
+      type: 'message',
+      id: 'rt1',
+      timestamp: '2026-01-06T03:04:08.000Z',
+      message: {
+        role: 'toolResult',
+        toolCallId: 'call_img',
+        toolName: 'screenshot',
+        content: [
+          { type: 'text', text: 'shot taken' },
+          { type: 'image', data: 'BBBB', mimeType: 'image/png' },
+        ],
+        timestamp: 1767678248000,
+      },
+    },
+    {
+      type: 'message',
+      id: 'rb1',
+      timestamp: '2026-01-06T03:04:09.000Z',
+      message: {
+        role: 'bashExecution',
+        command: 'echo hi',
+        output: 'hi\n',
+        exitCode: 0,
+        cancelled: false,
+        truncated: false,
+        timestamp: 1767678249000,
+      },
     },
     {
       type: 'custom',
-      customType: 'test.custom',
-      id: 'cu1',
-      timestamp: '2026-01-05T03:04:10.000Z',
-      data: {},
+      customType: 'pi.bug-report',
+      data: { id: 'bug-1' },
+      id: 'rc1',
+      timestamp: '2026-01-06T03:04:10.000Z',
     },
-    { type: 'mystery', id: 'un1', timestamp: '2026-01-05T03:04:11.000Z' },
+    { type: 'mystery', id: 'ru2', timestamp: '2026-01-06T03:04:11.000Z', payload: 7 },
+    {
+      type: 'message',
+      id: 'ra_remove',
+      timestamp: '2026-01-06T03:04:12.000Z',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'remove me' }],
+        provider: 'test-provider',
+        model: 'test-model',
+        stopReason: 'stop',
+        timestamp: 1767678252000,
+      },
+    },
+    {
+      type: 'context_edit',
+      id: 'rce1',
+      timestamp: '2026-01-06T03:04:13.000Z',
+      targetId: 'ra_remove',
+      replacement: null,
+    },
+    {
+      type: 'message',
+      id: 'ra2',
+      timestamp: '2026-01-06T03:04:14.000Z',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'done' }],
+        provider: 'test-provider',
+        model: 'test-model',
+        stopReason: 'stop',
+        timestamp: 1767678254000,
+      },
+    },
   ])
 }
 

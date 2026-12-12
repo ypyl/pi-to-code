@@ -9,6 +9,7 @@ const USAGE = `pi-to-opencode - migrate pi agent sessions into OpenCode
 Usage:
   pi-to-opencode list [--cwd <path>] [--json] [--pi-home <path>]
   pi-to-opencode migrate (<id|file>... | --all | --cwd <path>) [--apply]
+                        [--include-system-prompts]
                         [--pi-home <path>] [--server <url>]
   pi-to-opencode --help
 
@@ -61,6 +62,7 @@ async function runMigrate(argv: string[]): Promise<number> {
   let cwd: string | undefined
   let all = false
   let apply = false
+  let includeSystemPrompts = false
   let server: string | undefined
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -70,6 +72,8 @@ async function runMigrate(argv: string[]): Promise<number> {
       all = true
     } else if (arg === '--apply') {
       apply = true
+    } else if (arg === '--include-system-prompts') {
+      includeSystemPrompts = true
     } else if (arg === '--cwd') {
       cwd = path.resolve(takeValue(argv, index, arg))
       index += 1
@@ -97,6 +101,7 @@ async function runMigrate(argv: string[]): Promise<number> {
     ...(cwd === undefined ? {} : { cwd }),
     ...(server === undefined ? {} : { server }),
     apply,
+    includeSystemPrompts,
   })
 }
 

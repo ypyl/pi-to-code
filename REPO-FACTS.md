@@ -39,6 +39,10 @@ Rules:
   project for its git worktree, and tool results attach to their calls.
 - 2026-12-11: pi assistant thinking parts carry their text in `thinking`, not
   `text` (369 of 369 sampled). The mapper accepts both fields.
+- 2026-12-12: image attachments import as `files` (base64 + `source: inline`)
+  and tool images as tool content `{ type: "file", uri: "data:..." }`. A shell
+  message needs a `msg_` message id and a separate `sh_` shell id. An assistant
+  message without `time.completed` is dropped by the server.
 
 ## Generated files
 

@@ -48,11 +48,18 @@ the service password is read from OpenCode's own state file.
 
 ## What is migrated
 
-User and assistant text, model reasoning, tool calls with their results, the
-session title, the start time, and the model on each assistant message.
+User and assistant text, model reasoning, tool calls with their results, images
+you attached or a tool returned, shell commands you ran directly, the session
+title, the start time, and the model on each assistant message.
 
-Images, shell executions, context edits, and system prompts are counted and
-reported, not migrated.
+Context edits that removed a message are applied, so removed content stays
+removed. Custom entries and unrecognized entry types are kept as session
+notices. pi system prompts are preserved as notices only with
+`--include-system-prompts`, because they are large and OpenCode already supplies
+its own.
+
+Only unrecognized message parts and context edits the tool cannot apply are
+reported as not migrated.
 
 ## Develop
 
