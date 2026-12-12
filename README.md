@@ -1,5 +1,7 @@
 # pi-to-opencode
 
+[![npm version](https://img.shields.io/npm/v/pi-to-opencode.svg)](https://www.npmjs.com/package/pi-to-opencode)
+
 A console app that migrates pi agent sessions into OpenCode, so a machine that
 moves from one agent to the other keeps its coding history in one place.
 
@@ -20,8 +22,16 @@ npx pi-to-opencode migrate --cwd "C:\path\to\project"
 npx pi-to-opencode migrate --cwd "C:\path\to\project" --apply
 ```
 
-The package is published as `pi-to-opencode` on npm. Pin a version when you
-want a fixed one: `npx pi-to-opencode@0.1.0 list`.
+The package is published as
+[`pi-to-opencode`](https://www.npmjs.com/package/pi-to-opencode) on npm. Install
+it globally if you use it often:
+
+```sh
+npm install -g pi-to-opencode
+pi-to-opencode list
+```
+
+Pin a version when you want a fixed one: `npx pi-to-opencode@0.1.3 list`.
 
 The tool imports through OpenCode's local HTTP API. It never writes OpenCode's
 database and never changes a pi file.
