@@ -52,6 +52,8 @@ jobs:
       - name: Smoke the published package
         run: |
           version="${{ steps.release.outputs.version }}"
+          directory=$(mktemp -d)
+          cd "$directory"
           for attempt in $(seq 1 20); do
             if npm view "pi-to-opencode@$version" version >/dev/null 2>&1; then
               npx --yes "pi-to-opencode@$version" --help && exit 0
