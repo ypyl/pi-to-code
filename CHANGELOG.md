@@ -5,10 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
-## pi-to-opencode-v0.1.1
+## pi-to-opencode-v0.1.2
 
 - **Trusted publishing.** Releases are published by GitHub Actions with npm
   trusted publishing, so no npm token is stored. Nothing changes for users.
+  This is the first release through OIDC; `0.1.1` was never published.
 
 ## pi-to-opencode-v0.1.0
 
