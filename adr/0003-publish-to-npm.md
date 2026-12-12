@@ -1,6 +1,6 @@
 # 0003 Publish the CLI to npm from a release tag
 
-- Status: Accepted
+- Status: Superseded by 0004
 - Date: 2026-12-12
 
 ## Context

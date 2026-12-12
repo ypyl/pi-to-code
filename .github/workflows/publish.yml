@@ -22,9 +22,10 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
-          registry-url: https://registry.npmjs.org
+      - name: Show the npm version
+        run: npm --version
       - run: npm ci
       - name: Check the release tag and set the version
         id: release
@@ -39,13 +40,20 @@ jobs:
       - run: npm run lint
       - run: npm test
       - name: Publish to npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="${{ steps.release.outputs.version }}"
+          if npm view "pi-to-opencode@$version" version >/dev/null 2>&1; then
+            echo "pi-to-opencode@$version already exists; skipping publish"
+          else
+            npm publish --provenance --access public
+          fi
       - name: Smoke the published package
         run: |
-          for attempt in 1 2 3 4 5; do
-            npx --yes "pi-to-opencode@${{ steps.release.outputs.version }}" --help && exit 0
+          version="${{ steps.release.outputs.version }}"
+          for attempt in $(seq 1 20); do
+            if npm view "pi-to-opencode@$version" version >/dev/null 2>&1; then
+              npx --yes "pi-to-opencode@$version" --help && exit 0
+            fi
             sleep 10
           done
           exit 1

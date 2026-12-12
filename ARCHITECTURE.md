@@ -79,7 +79,9 @@ flowchart TB
 - The package is public as `pi-to-opencode`; `npx` runs the `bin` entry, which
   is the built CLI.
 - A release is a tag `pi-to-opencode-v<semver>`; the publish workflow checks the
-  changelog and the trunk tip, publishes with provenance, and smokes `npx`.
+  changelog and the trunk tip, publishes with provenance, and smokes `npx`. The
+  publish job authenticates with npm trusted publishing over OIDC, not a stored
+  token.
 - The CLI reads `~/.local/state/opencode/service.json` for the service URL and
   password, and falls back to `opencode api get /api/info` for the URL.
 - The import body follows OpenCode's projected session format: one info object
