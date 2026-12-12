@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Migrate the rest of a session.** Images you attached and images a tool
+  returned now arrive with the conversation. Shell commands you ran directly
+  appear as shell steps. Context edits that removed a message are applied, so
+  removed content stays removed. Custom and unknown entries are kept as session
+  notices. Add `--include-system-prompts` to keep pi's system prompt as a
+  notice; it is off by default because of its size.
 - **Migrate pi sessions into OpenCode.** `pi-to-opencode list` shows the pi
   sessions on this machine, filtered by project or as JSON. `pi-to-opencode
   migrate` imports selected sessions into a running OpenCode, keeping text,

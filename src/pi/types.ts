@@ -40,6 +40,8 @@ export interface PiMessage {
   output?: string
   exitCode?: number
   cancelled?: boolean
+  truncated?: boolean
+  sections?: Record<string, string>
 }
 
 export interface PiLine {
@@ -54,6 +56,7 @@ export interface PiLine {
   targetId?: string
   replacement?: string | null
   customType?: string
+  data?: unknown
   message?: PiMessage
 }
 

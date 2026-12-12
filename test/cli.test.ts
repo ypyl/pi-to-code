@@ -7,12 +7,14 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   ALPHA_ID,
+  RICH_ID,
   UNSUPPORTED_ID,
   alphaSession,
   betaSession,
   makePiHome,
   makeTempDir,
   missingSession,
+  richSession,
   unsupportedSession,
 } from './helpers/fixtures.js'
 import { startFakeOpenCode, type FakeOpenCode } from './helpers/fake-opencode.js'
@@ -22,12 +24,18 @@ const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url))
 interface Message {
   type: string
   text?: string
+  description?: string
   model?: { id: string; providerID: string }
+  files?: Array<{ data?: string; mime?: string; name?: string }>
+  command?: string
+  output?: { output?: string }
   content?: Array<{
     type: string
     text?: string
     name?: string
-    state?: { status: string; content?: Array<{ text?: string }> }
+    uri?: string
+    mime?: string
+    state?: { status: string; content?: Array<{ text?: string; uri?: string; mime?: string }> }
   }>
 }
 
@@ -75,6 +83,12 @@ async function standardHome() {
     '--beta--/2026-01-03_beta.jsonl': betaSession(beta),
   })
   return { home, alpha, beta }
+}
+
+async function richHome() {
+  const cwd = await makeTempDir('p2o-rich-')
+  const home = await makePiHome({ '--rich--/rich.jsonl': richSession(cwd) })
+  return { home, cwd }
 }
 
 function importedMessages(fake: FakeOpenCode, index = 0): Message[] {
@@ -256,6 +270,88 @@ test('Unreachable OpenCode stops the run', async () => {
   assert.match(result.stderr, /Cannot reach OpenCode/)
 })
 
+test('Images arrive with their messages', async () => {
+  const { home } = await richHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', RICH_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  const messages = importedMessages(fake)
+  const user = messages.find((message) => message.type === 'user')
+  assert.equal(user?.files?.[0]?.mime, 'image/png')
+  assert.equal(user?.files?.[0]?.data, 'AAAA')
+  const file = messages
+    .flatMap((message) => message.content ?? [])
+    .flatMap((part) => part.state?.content ?? [])
+    .find((item) => item.uri !== undefined)
+  assert.equal(file?.uri, 'data:image/png;base64,BBBB')
+  await fake.close()
+})
+
+test('Shell commands arrive as shell steps', async () => {
+  const { home } = await richHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', RICH_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  const shell = importedMessages(fake).find((message) => message.type === 'shell')
+  assert.equal(shell?.command, 'echo hi')
+  assert.equal(shell?.output?.output, 'hi\n')
+  await fake.close()
+})
+
+test('A removed message stays removed', async () => {
+  const { home } = await richHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', RICH_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  assert.doesNotMatch(JSON.stringify(importedMessages(fake)), /remove me/)
+  await fake.close()
+})
+
+test('Session events are preserved as notices', async () => {
+  const { home } = await richHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(['migrate', RICH_ID, '--apply', '--pi-home', home, '--server', fake.url], state)
+
+  const notices = importedMessages(fake).filter((message) => message.type === 'system')
+  assert.ok(notices.some((notice) => notice.description === 'pi custom: pi.bug-report'))
+  assert.ok(notices.some((notice) => notice.description === 'pi entry: mystery'))
+  await fake.close()
+})
+
+test('System prompts are preserved on request', async () => {
+  const { home } = await richHome()
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+
+  await run(
+    [
+      'migrate',
+      RICH_ID,
+      '--apply',
+      '--include-system-prompts',
+      '--pi-home',
+      home,
+      '--server',
+      fake.url,
+    ],
+    state,
+  )
+
+  const prompt = importedMessages(fake).find(
+    (message) => message.type === 'system' && message.description === 'pi system prompt',
+  )
+  assert.match(prompt?.text ?? '', /PI PROMPT SENTINEL/)
+  await fake.close()
+})
+
 test('Unsupported content is counted and reported', async () => {
   const cwd = await makeTempDir('p2o-cwd-')
   const home = await makePiHome({ '--mix--/mix.jsonl': unsupportedSession(cwd) })
@@ -269,8 +365,9 @@ test('Unsupported content is counted and reported', async () => {
 
   assert.equal(result.status, 0)
   assert.match(result.stdout, /not migrated:/)
-  assert.match(result.stdout, /image/)
-  assert.match(result.stdout, /shell execution/)
+  assert.match(result.stdout, /unknown message part/)
+  assert.match(result.stdout, /context edit/)
+  assert.match(result.stdout, /orphan tool result/)
   assert.equal(fake.imports.length, 1)
   await fake.close()
 })
