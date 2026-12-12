@@ -47,11 +47,13 @@ Rules:
   directory is deleted. A probe imported a session, deleted the folder, and
   `session.get`, the message list, and the directory listing still answered.
   The folder matters only for file and tool work on resume.
-- 2026-12-12: the npm name `pi-to-opencode` is live at `0.1.0` (latest); the
-  first publish created a public `0.0.0-stage` placeholder while npm staged the
-  version, which then went live. `npm publish --dry-run` packs 19 files
-  (20.3 kB). Releases use npm trusted publishing over OIDC; the `NPM_TOKEN`
-  secret is removed after the first OIDC release.
+- 2026-12-12: the npm name `pi-to-opencode` is live; `latest` is `0.1.3`.
+  Releases publish with npm trusted publishing over OIDC, and the `NPM_TOKEN`
+  secret is removed. `0.1.0` and `0.1.2` shipped `dist/src/cli.js` as 644 and
+  fail to run from `npx` on Linux; `0.1.3` ships 755.
+- 2026-12-12: `npx pi-to-opencode@<version>` run inside a directory whose
+  `package.json` has the same name resolves the local package and fails with
+  `pi-to-opencode: not found`. Run the smoke from a fresh temporary directory.
 
 ## Generated files
 
