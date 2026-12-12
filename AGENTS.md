@@ -673,7 +673,7 @@ human, not a guess.
 - OpenSpec CLI: the only external tool. No version is named here: `openspec
   --version` reports it, `openspec update` brings the generated skills to it,
   and `scripts/check-change.sh` warns when the two are apart.
-- Versions: git tags `<product>-v<semver>`, cut at release. No version file.
+- Versions: git tags `pi-to-opencode-v<semver>`, cut at release. The repository keeps `package.json` at 0.0.0; the publish workflow writes the tag's version.
 
 What each empty line holds:
 
@@ -740,10 +740,10 @@ Rollback puts the previous version back, and says how long that stays possible.
 
 A block is all four lines or none. `none` is a value; an empty line is a bug.
 
-- Release:
-- Deploy:
-- Smoke:
-- Rollback:
+- Release: git tag pi-to-opencode-v<semver> && git push origin pi-to-opencode-v<semver>
+- Deploy: gh run watch --exit-status
+- Smoke: npx --yes pi-to-opencode@<semver> --help
+- Rollback: npm deprecate pi-to-opencode@<semver> "Broken release; use <previous>"
 
 ## Files
 

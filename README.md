@@ -12,10 +12,21 @@ not a replacement for either agent.
 - Node.js 22.20 or newer
 - OpenCode 2.5 or newer, running on the same machine
 
+## Install
+
+```sh
+npx pi-to-opencode list
+npx pi-to-opencode migrate --cwd "C:\path\to\project"
+npx pi-to-opencode migrate --cwd "C:\path\to\project" --apply
+```
+
+The package is published as `pi-to-opencode` on npm. Pin a version when you
+want a fixed one: `npx pi-to-opencode@0.1.0 list`.
+
 The tool imports through OpenCode's local HTTP API. It never writes OpenCode's
 database and never changes a pi file.
 
-## Use it
+## Run from a clone
 
 ```sh
 npm ci
