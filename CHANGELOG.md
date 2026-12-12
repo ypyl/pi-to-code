@@ -5,6 +5,8 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+## pi-to-opencode-v0.1.0
+
 - **Install with npx.** The CLI is published as `pi-to-opencode` on npm, so
   `npx pi-to-opencode list` works without cloning the repository. Releases are
   cut from a `pi-to-opencode-v<semver>` tag by a workflow that checks the
