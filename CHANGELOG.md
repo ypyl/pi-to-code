@@ -5,6 +5,9 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Trusted publishing.** Releases are published by GitHub Actions with npm
+  trusted publishing, so no npm token is stored. Nothing changes for users.
+
 ## pi-to-opencode-v0.1.0
 
 - **Install with npx.** The CLI is published as `pi-to-opencode` on npm, so

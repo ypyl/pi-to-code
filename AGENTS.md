@@ -668,7 +668,7 @@ human, not a guess.
 - Build: npm run build
 - Test: npm test
 - Run: npm start
-- Secrets: none; the app reads local session files and stores no credentials
+- Secrets: none; the app stores no credentials, and releases publish with npm trusted publishing over OIDC, so no npm token is stored
 - Environments: local machine only, on Windows and Linux; no hosted environment and no deploy
 - OpenSpec CLI: the only external tool. No version is named here: `openspec
   --version` reports it, `openspec update` brings the generated skills to it,

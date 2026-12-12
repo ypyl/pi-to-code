@@ -47,10 +47,11 @@ Rules:
   directory is deleted. A probe imported a session, deleted the folder, and
   `session.get`, the message list, and the directory listing still answered.
   The folder matters only for file and tool work on resume.
-- 2026-12-12: the npm name `pi-to-opencode` is unclaimed, and this machine is
-  not logged in to npm (`npm whoami` returns 401). `npm publish --dry-run`
-  packs 19 files (20.3 kB) with `dist/src` and `LICENSE`, and no tests. The
-  first real publish needs the `NPM_TOKEN` repository secret.
+- 2026-12-12: the npm name `pi-to-opencode` is live at `0.1.0` (latest); the
+  first publish created a public `0.0.0-stage` placeholder while npm staged the
+  version, which then went live. `npm publish --dry-run` packs 19 files
+  (20.3 kB). Releases use npm trusted publishing over OIDC; the `NPM_TOKEN`
+  secret is removed after the first OIDC release.
 
 ## Generated files
 
