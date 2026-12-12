@@ -1,0 +1,57 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'pi-to-opencode-v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Check the release tag and set the version
+        id: release
+        run: |
+          version=$(node scripts/check-release.mjs "$GITHUB_REF_NAME")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          npm version "$version" --no-git-tag-version --allow-same-version
+      - name: Require the tag on trunk
+        run: |
+          git fetch --no-tags origin master
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+      - run: npm run lint
+      - run: npm test
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Smoke the published package
+        run: |
+          for attempt in 1 2 3 4 5; do
+            npx --yes "pi-to-opencode@${{ steps.release.outputs.version }}" --help && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes

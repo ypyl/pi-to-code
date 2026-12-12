@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Install with npx.** The CLI is published as `pi-to-opencode` on npm, so
+  `npx pi-to-opencode list` works without cloning the repository. Releases are
+  cut from a `pi-to-opencode-v<semver>` tag by a workflow that checks the
+  changelog, runs the tests, publishes with provenance, and smokes the package.
 - **Archive sessions whose folder is gone.** `migrate --directory <path>`
   imports sessions whose working directory no longer exists, or that OpenCode
   cannot resolve, into that directory instead of skipping them. The original

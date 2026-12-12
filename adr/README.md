@@ -11,6 +11,7 @@ the old one Superseded.
 |---|---|---|
 | [0001](0001-node-typescript-cli.md) | Node and TypeScript for the migration console app | Accepted |
 | [0002](0002-import-through-opencode-api.md) | Import sessions through the OpenCode HTTP API | Accepted |
+| [0003](0003-publish-to-npm.md) | Publish the CLI to npm from a release tag | Accepted |
 
 ## Adding a decision
 
