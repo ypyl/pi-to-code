@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   ALPHA_ID,
+  MISSING_ID,
   RICH_ID,
   UNSUPPORTED_ID,
   alphaSession,
@@ -240,6 +241,91 @@ test('Second migration skips a known session', async () => {
   assert.equal(second.status, 0)
   assert.equal(fake.imports.length, 1)
   assert.match(second.stdout, /already in OpenCode/)
+  await fake.close()
+})
+
+test('A session without its directory is archived', async () => {
+  const gone = path.join(tmpdir(), `p2o-gone-${Date.now()}-${Math.random().toString(36)}`)
+  const home = await makePiHome({ '--gone--/gone.jsonl': missingSession(gone) })
+  const archive = await makeTempDir('p2o-archive-')
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+  const args = [
+    'migrate',
+    MISSING_ID,
+    '--apply',
+    '--directory',
+    archive,
+    '--pi-home',
+    home,
+    '--server',
+    fake.url,
+  ]
+
+  const result = await run(args, state)
+  const second = await run(args, state)
+
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /archived at/)
+  assert.equal(fake.imports.length, 1)
+  assert.equal(fake.imports[0]!.info.location?.directory, archive.replaceAll('\\', '/'))
+  assert.equal(fake.imports[0]!.info.metadata?.pi?.cwd, gone)
+  assert.match(second.stdout, /already in OpenCode/)
+  await fake.close()
+})
+
+test('A location OpenCode cannot resolve is archived too', async () => {
+  const { home, alpha } = await standardHome()
+  const archive = await makeTempDir('p2o-archive-')
+  const fake = await startFakeOpenCode({ missingLocations: [alpha] })
+  const state = await stateFor(fake.url)
+
+  const result = await run(
+    [
+      'migrate',
+      ALPHA_ID,
+      '--apply',
+      '--directory',
+      archive,
+      '--pi-home',
+      home,
+      '--server',
+      fake.url,
+    ],
+    state,
+  )
+
+  assert.equal(result.status, 0)
+  assert.equal(fake.imports.length, 1)
+  assert.equal(fake.imports[0]!.info.location?.directory, archive.replaceAll('\\', '/'))
+  await fake.close()
+})
+
+test('The archive directory must exist', async () => {
+  const gone = path.join(tmpdir(), `p2o-gone-${Date.now()}-${Math.random().toString(36)}`)
+  const home = await makePiHome({ '--gone--/gone.jsonl': missingSession(gone) })
+  const fake = await startFakeOpenCode()
+  const state = await stateFor(fake.url)
+  const missingArchive = path.join(tmpdir(), `p2o-no-archive-${Date.now()}`)
+
+  const result = await run(
+    [
+      'migrate',
+      MISSING_ID,
+      '--apply',
+      '--directory',
+      missingArchive,
+      '--pi-home',
+      home,
+      '--server',
+      fake.url,
+    ],
+    state,
+  )
+
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /Archive directory does not exist/)
+  assert.equal(fake.imports.length, 0)
   await fake.close()
 })
 

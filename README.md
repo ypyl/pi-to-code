@@ -37,7 +37,13 @@ npm start -- migrate --cwd "C:\path\to\project"
 npm start -- migrate --cwd "C:\path\to\project" --apply
 npm start -- migrate 01a25fa6-21f9-73b5-ad79-6e0d9de52ab4 --apply
 npm start -- migrate --all --apply
+npm start -- migrate --all --apply --directory "C:\Users\ypyl\pi-archive"
 ```
+
+A session whose working directory no longer exists is skipped by default. With
+`--directory <path>`, it is imported into that existing directory instead, and
+the original path is recorded with the session. The same fallback covers a
+directory OpenCode cannot resolve.
 
 The dry run prints each session as `would import` or `skipped`, with the reason
 and a count of content it cannot carry over. Apply does the same work and writes

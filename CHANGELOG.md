@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Archive sessions whose folder is gone.** `migrate --directory <path>`
+  imports sessions whose working directory no longer exists, or that OpenCode
+  cannot resolve, into that directory instead of skipping them. The original
+  path is kept with the session.
 - **Migrate the rest of a session.** Images you attached and images a tool
   returned now arrive with the conversation. Shell commands you ran directly
   appear as shell steps. Context edits that removed a message are applied, so
