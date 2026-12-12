@@ -30,6 +30,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "postbuild": "node scripts/make-bin-executable.mjs",
     "lint": "eslint . && prettier --check .",
     "test": "npm run build && node --test \"dist/test/**/*.test.js\"",
     "start": "npm run build && node dist/src/cli.js",

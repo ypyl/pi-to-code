@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -31,6 +32,11 @@ test('The package runs from its tarball', async () => {
   const packed = await pack()
   const app = await mkdtemp(path.join(tmpdir(), 'p2o-install-'))
 
+  if (process.platform !== 'win32') {
+    const mode = statSync(path.join(root, 'dist/src/cli.js')).mode
+    assert.ok((mode & 0o100) !== 0, 'dist/src/cli.js must be executable')
+  }
+
   const install = spawnSync(
     'npm',
     ['install', '--prefix', app, '--no-audit', '--no-fund', '--ignore-scripts', packed.filename],
@@ -43,6 +49,13 @@ test('The package runs from its tarball', async () => {
 
   assert.equal(run.status, 0, run.stderr)
   assert.match(run.stdout, /Usage:/)
+
+  if (process.platform !== 'win32') {
+    const bin = path.join(app, 'node_modules', '.bin', 'pi-to-opencode')
+    const binRun = spawnSync(bin, ['--help'], { encoding: 'utf8' })
+    assert.equal(binRun.status, 0, binRun.stderr)
+    assert.match(binRun.stdout, /Usage:/)
+  }
 })
 
 test('The package excludes tests', async () => {

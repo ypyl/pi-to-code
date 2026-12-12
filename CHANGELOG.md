@@ -5,6 +5,9 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **A working npx install on Linux.** The published bin is executable, so
+  `npx pi-to-opencode` runs on Linux as well as Windows.
+
 ## pi-to-opencode-v0.1.2
 
 - **Trusted publishing.** Releases are published by GitHub Actions with npm
