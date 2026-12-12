@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - name: Show the npm version
         run: npm --version
+      - name: Point npm at the public registry
+        run: echo "registry=https://registry.npmjs.org/" >> "${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
       - run: npm ci
       - name: Check the release tag and set the version
         id: release
