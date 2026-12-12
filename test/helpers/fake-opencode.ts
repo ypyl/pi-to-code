@@ -12,7 +12,8 @@ export interface ImportedBody {
     projectID: string
     title?: string
     model?: { id: string; providerID: string }
-    metadata?: { pi?: { sessionID?: string } }
+    metadata?: { pi?: { sessionID?: string; cwd?: string } }
+    location?: { directory: string }
     [key: string]: unknown
   }
   messages: Array<Record<string, unknown>>
@@ -40,10 +41,18 @@ function send(response: import('node:http').ServerResponse, status: number, body
 }
 
 export async function startFakeOpenCode(
-  options: { password?: string; sessions?: FakeSession[]; version?: string } = {},
+  options: {
+    password?: string
+    sessions?: FakeSession[]
+    version?: string
+    missingLocations?: string[]
+  } = {},
 ): Promise<FakeOpenCode> {
   const password = options.password ?? 'test-pass'
   const version = options.version ?? '2.5.1'
+  const missingLocations = (options.missingLocations ?? []).map((value) =>
+    value.replaceAll('\\', '/'),
+  )
   const expected = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`
   const imports: ImportedBody[] = []
   const sessions: FakeSession[] = [...(options.sessions ?? [])]
@@ -63,6 +72,10 @@ export async function startFakeOpenCode(
 
     if (request.method === 'GET' && url.pathname === '/api/location') {
       const directory = url.searchParams.get('location[directory]') ?? ''
+      if (missingLocations.includes(directory.replaceAll('\\', '/'))) {
+        send(response, 404, { _tag: 'LocationNotFoundError', message: 'Location not found' })
+        return
+      }
       send(response, 200, {
         directory,
         project: { id: 'project_test', directory, canonical: directory },

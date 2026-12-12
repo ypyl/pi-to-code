@@ -17,6 +17,7 @@ export interface MapOptions {
   projectID: string
   sessionID?: string
   includeSystemPrompts?: boolean
+  directory?: string
 }
 
 export interface MappedSession {
@@ -414,7 +415,7 @@ export function mapSession(session: ParsedPiSession, options: MapOptions): Mappe
     })
   }
 
-  const directory = session.cwd.replaceAll('\\', '/')
+  const directory = (options.directory ?? session.cwd).replaceAll('\\', '/')
   const info: ImportInfo = {
     id: options.sessionID ?? newID('ses'),
     projectID: options.projectID,
@@ -423,7 +424,14 @@ export function mapSession(session: ParsedPiSession, options: MapOptions): Mappe
     tokens: totals,
     time: { created: session.createdAt, updated: session.updatedAt },
     title: session.title,
-    metadata: { pi: { sessionID: session.id, file: session.file, version: session.version } },
+    metadata: {
+      pi: {
+        sessionID: session.id,
+        file: session.file,
+        version: session.version,
+        cwd: session.cwd,
+      },
+    },
     location: { directory },
   }
   if (currentModel) info.model = currentModel

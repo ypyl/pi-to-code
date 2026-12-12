@@ -3,7 +3,7 @@ import path from 'node:path'
 import { mapSession } from '../pi/map.js'
 import { discoverSessions, readSessionFile, sameDirectory } from '../pi/parse.js'
 import type { ParsedPiSession } from '../pi/types.js'
-import { OpenCodeClient } from '../opencode/client.js'
+import { OpenCodeClient, OpenCodeError } from '../opencode/client.js'
 
 export interface MigrateOptions {
   piHome: string
@@ -12,6 +12,7 @@ export interface MigrateOptions {
   cwd?: string
   apply: boolean
   includeSystemPrompts?: boolean
+  archiveDirectory?: string
   server?: string
 }
 
@@ -38,6 +39,10 @@ function describe(unsupported: Record<string, number>, labels: Record<string, st
     parts.push(`${count} ${label}${count === 1 ? '' : 's'}`)
   }
   return parts.join(', ')
+}
+
+function slash(value: string): string {
+  return value.replaceAll('\\', '/')
 }
 
 async function resolveSelected(
@@ -84,7 +89,72 @@ async function resolveSelected(
   return { selected: [], error: 'Choose sessions: pass ids, --all, or --cwd <path>.' }
 }
 
+interface Target {
+  directory: string
+  projectID: string
+  archived: boolean
+}
+
+async function resolveTarget(
+  client: OpenCodeClient,
+  session: ParsedPiSession,
+  archive: string | undefined,
+): Promise<Target | { skip: string }> {
+  const original = session.cwd
+  let directory: string
+  let archived = false
+
+  if (original === '') {
+    if (archive === undefined) return { skip: 'no working directory' }
+    directory = archive
+    archived = true
+  } else {
+    let exists: boolean
+    try {
+      exists = (await stat(original)).isDirectory()
+    } catch {
+      exists = false
+    }
+    if (!exists) {
+      if (archive === undefined) return { skip: `directory is missing: ${original}` }
+      directory = archive
+      archived = true
+    } else {
+      directory = original
+    }
+  }
+
+  if (!archived) {
+    if (await client.findImported(slash(directory), session.id)) {
+      return { skip: 'already in OpenCode' }
+    }
+    try {
+      return { directory, projectID: await client.projectFor(slash(directory)), archived }
+    } catch (error) {
+      const missingLocation = error instanceof OpenCodeError && error.status === 404
+      if (archive === undefined || !missingLocation) throw error
+      directory = archive
+      archived = true
+    }
+  }
+
+  if (await client.findImported(slash(directory), session.id)) {
+    return { skip: 'already in OpenCode' }
+  }
+  return { directory, projectID: await client.projectFor(slash(directory)), archived }
+}
+
 export async function migrateCommand(options: MigrateOptions): Promise<number> {
+  if (options.archiveDirectory !== undefined) {
+    try {
+      const info = await stat(options.archiveDirectory)
+      if (!info.isDirectory()) throw new Error('not a directory')
+    } catch {
+      console.error(`Archive directory does not exist: ${options.archiveDirectory}`)
+      return 2
+    }
+  }
+
   const { selected, error } = await resolveSelected(options)
   if (error !== undefined) {
     console.error(error)
@@ -113,44 +183,25 @@ export async function migrateCommand(options: MigrateOptions): Promise<number> {
   for (const session of selected) {
     const label = `${session.title} (${session.id})`
 
-    if (session.cwd === '') {
-      console.log(`skipped  ${label}: no working directory`)
-      skipped += 1
-      continue
-    }
-
-    let directoryInfo
     try {
-      directoryInfo = await stat(session.cwd)
-    } catch {
-      console.log(`skipped  ${label}: directory is missing: ${session.cwd}`)
-      skipped += 1
-      continue
-    }
-    if (!directoryInfo.isDirectory()) {
-      console.log(`skipped  ${label}: directory is missing: ${session.cwd}`)
-      skipped += 1
-      continue
-    }
-
-    const directory = session.cwd.replaceAll('\\', '/')
-    try {
-      if (await client.findImported(directory, session.id)) {
-        console.log(`skipped  ${label}: already in OpenCode`)
+      const target = await resolveTarget(client, session, options.archiveDirectory)
+      if ('skip' in target) {
+        console.log(`skipped  ${label}: ${target.skip}`)
         skipped += 1
         continue
       }
 
-      const projectID = await client.projectFor(directory)
       const mapped = mapSession(session, {
-        projectID,
+        projectID: target.projectID,
         includeSystemPrompts: options.includeSystemPrompts === true,
+        ...(target.archived ? { directory: target.directory } : {}),
       })
       const unsupported = describe(mapped.unsupported, LABELS)
       const extras = describe(mapped.extras, EXTRA_LABELS)
+      const suffix = target.archived ? ` (archived at ${target.directory})` : ''
 
       if (!options.apply) {
-        console.log(`would import  ${label}: ${mapped.messages.length} messages`)
+        console.log(`would import  ${label}: ${mapped.messages.length} messages${suffix}`)
         if (extras !== '') console.log(`  migrated extras: ${extras}`)
         if (unsupported !== '') console.log(`  not migrated: ${unsupported}`)
         if (mapped.systemPromptsSkipped > 0) {
@@ -163,7 +214,7 @@ export async function migrateCommand(options: MigrateOptions): Promise<number> {
       }
 
       await client.importSession(mapped.info, mapped.messages)
-      console.log(`imported  ${label}: ${mapped.messages.length} messages`)
+      console.log(`imported  ${label}: ${mapped.messages.length} messages${suffix}`)
       if (extras !== '') console.log(`  migrated extras: ${extras}`)
       if (unsupported !== '') console.log(`  not migrated: ${unsupported}`)
       if (mapped.systemPromptsSkipped > 0) {

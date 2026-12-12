@@ -20,6 +20,8 @@ test('maps a pi session to the import shape with order and tool results', async 
   assert.equal(mapped.info.projectID, 'project_test')
   assert.equal(mapped.info.title, 'Alpha planning')
   assert.equal(mapped.info.location.directory, cwd.replaceAll('\\', '/'))
+  const metadata = mapped.info.metadata?.pi as { cwd?: string } | undefined
+  assert.equal(metadata?.cwd, cwd)
   assert.deepEqual(mapped.model, { id: 'test-model', providerID: 'test-provider' })
   assert.equal(mapped.info.tokens.input, 15)
   assert.equal(mapped.info.tokens.output, 3)

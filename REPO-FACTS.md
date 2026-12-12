@@ -43,6 +43,10 @@ Rules:
   and tool images as tool content `{ type: "file", uri: "data:..." }`. A shell
   message needs a `msg_` message id and a separate `sh_` shell id. An assistant
   message without `time.completed` is dropped by the server.
+- 2026-12-12: OpenCode keeps a session and its messages after its working
+  directory is deleted. A probe imported a session, deleted the folder, and
+  `session.get`, the message list, and the directory listing still answered.
+  The folder matters only for file and tool work on resume.
 
 ## Generated files
 
